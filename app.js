@@ -1,5 +1,7 @@
 'use strict';
 const desenhos={
+ flag:'<path d="M5 22V4q3-3 8-1 4 2 7 0v12q-3 2-7 0-4-2-8 0"/>',
+ sim:'<path d="M5 3h14a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM8 8h.2M12 8h4M8 12h.2M12 12h4M8 16h.2M12 16h4"/>',
  home:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
  cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4m9-4v4M3 10h18m-13.5 4h.1m4.4 0h.1m4.4 0h.1m-9.1 3.5h.1m4.4 0h.1"/>',
  test:'<rect x="8" y="2" width="8" height="5" rx="1.5"/><path d="M8 4H6a2 2 0 0 0-2 2v14q0 2 2 2h12q2 0 2-2V6q0-2-2-2h-2m-8 10 3 3 5-6"/>',
@@ -27,11 +29,11 @@ const desenhos={
 const ic=(i,t=20)=>`<svg aria-hidden="true" viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${desenhos[i]}</svg>`;
 const botao=(acao,txt,classe='primary',icone='',props='')=>`<button type="button" data-cmd="${acao}" class="${classe}" ${props}>${icone?ic(icone,18):''}${txt}</button>`;
 const mini=(acao,ico,label)=>botao(acao,'','mini',ico,`aria-label="${label}" title="${label}"`);
-const pag=[['inicio','Início','home'],['cronograma','Cronograma','cal'],['diagnostico','Diagnóstico','test'],['provas','Provas do ENEM','library']];
+const pag=[['inicio','Início','home'],['cronograma','Cronograma','cal'],['diagnostico','Diagnóstico','test'],['simulado','Simulado','sim'],['provas','Provas do ENEM','library']];
 const app=$('#app'), modal=$('#modal');
 let dia=hoje(), tela='inicio', atual, treino, aviso, recorte='Todas', termo='';
 const etiqueta=(a)=>`<span class="symbol ${areas[a].cor}">${ic(areas[a].icon,23)}</span>`;
-const tipo=r=>r.ano?`ENEM ${r.ano}`:'Diagnóstico';
+const tipo=r=>r.modo?tituloSim(r):r.ano?`ENEM ${r.ano}`:'Diagnóstico';
 const atrasado=()=>estado.teste?'Continuar diagnóstico':estado.historico.length?'Refazer diagnóstico':'Iniciar diagnóstico';
 function notificar(msg){
  const toast=$('#toast');toast.textContent=msg;toast.classList.add('show');clearTimeout(aviso);
@@ -49,6 +51,8 @@ function navegar(onde){
  else location.hash=onde;
 }
 function rota(){
+ pausarTempo();
+ if(location.hash!=='#simulado'||tela==='simulado')paginaSim='menu';
  if(modal.open)modal.close();
  if(tela!=='inicio' && location.hash==='#inicio')dia=hoje();
  tela=location.hash.slice(1);
@@ -63,7 +67,8 @@ function renderizar(){
  $('#nav').innerHTML=pag.map(([rota,nome,ico])=>`<a href="#${rota}" ${base===rota?'aria-current="page"':''}>${ic(ico,19)}<span>${nome}</span></a>`).join('');
  const iniciais=estado.nome.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();
  $('#user').innerHTML=mini('preferencias','settings','Configurações')+botao('preferencias',esc(iniciais),'avatar','','aria-label="Editar perfil"');
- app.innerHTML=({inicio,cronograma,diagnostico,provas,avaliacao})[tela]();
+ app.innerHTML=({inicio,cronograma,diagnostico,provas,avaliacao,simulado})[tela]();
+ ligarTempo();
 }
 function desenhosHero(){
  return `<div class="art" aria-hidden="true"><svg class="doodles" viewBox="0 0 520 270" fill="none" stroke-linecap="round">
@@ -86,7 +91,13 @@ function banner(){
 }
 function inicio(){
  return `<div class="intro"><h1>Olá, ${esc(estado.nome.split(' ')[0])}! <span class="hand" aria-hidden="true">👋</span></h1><div class="date">${ic('cal',18)}${cap(data(hoje(),{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}</div></div>
- ${banner()}<div class="grid"><section class="card agenda">
+ <section class="hero"><div class="heroText">
+ <div class="eyebrow">${ic('sim',17)}45 questões<span class="anos-badge"> · ENEM 2010 a 2026</span></div>
+ <h2>${estado.simulado?'Continue seu simulado':'Faça um simulado do <span class="enem">ENEM<svg viewBox="0 0 120 14"><path d="M3 10Q45 -1 116 6Q73 4 16 12" stroke="#ffbb21" fill="none" stroke-width="4.5" stroke-linecap="round"/></svg></span>'}</h2>
+ <p>${estado.simulado?tituloSim(estado.simulado)+' · '+preenchidas(estado.simulado)+' de 45 respondidas. Suas respostas estão salvas.':'Treine as quatro áreas em uma prova mista ou escolha um caderno azul para resolver por matéria.'}</p>
+ <div class="heroActions">${estado.simulado?botao('sim-continuar','Continuar prova','primary','play'):'<a class="primary" href="#simulado">'+ic('play',18)+'Fazer simulado</a>'}
+ ${estado.teste||!resumo().total?botao('iniciar',estado.teste?'Continuar diagnóstico':'Diagnóstico rápido','link'):'<a class="link" href="#diagnostico">Meu desempenho</a>'}</div>
+ </div>${desenhosHero()}</section><div class="grid"><section class="card agenda">
  <div class="between"><h2>${ic('cal',23)}Meu cronograma</h2><a class="link" href="#cronograma">Ver semana</a></div>
  ${dias()}${blocos(dia)}</section>${metaCard()}</div>
  <section class="archiveHome"><div class="between"><h2>${ic('library',24)}Provas anteriores</h2><a href="#provas" class="link">Ver todas</a></div><div class="archives">${[2026,2025,2024].map(ficha).join('')}</div></section>`;
@@ -130,7 +141,7 @@ function cronograma(){
  <section class="card weekCard"><div class="between"><div class="row">${mini('anterior','prev','Semana anterior')}<b>${data(inicio,{day:'numeric',month:'short'})} a ${data(semana[6],{day:'numeric',month:'short',year:'numeric'})}</b>${mini('proxima','next','Próxima semana')}</div>${botao('hoje','Hoje','link')}</div>
  ${dias()}<div class="between"><span>${feitos} de ${total.length} blocos concluídos</span><b>${duracao(total.length*30)} na semana</b></div><progress value="${feitos}" max="${total.length}" aria-label="Progresso semanal"></progress></section>
  <div class="grid"><section class="card"><h2>${ic('cal',23)}${cap(data(dia,{weekday:'long',day:'numeric',month:'long'}))}</h2>${blocos(dia)}</section>
- <section class="card focus"><h2>${ic('spark',22)}Plano da semana</h2><p>${resumo().total?`O plano usa o último resultado por área e os tópicos do diagnóstico para escolher as revisões.`:'Faça o diagnóstico para dar mais tempo às áreas que precisam de reforço.'}</p>
+ <section class="card focus"><h2>${ic('spark',22)}Plano da semana</h2><p>${resumo().total?`Seu último resultado define a prioridade. Erros do diagnóstico e do simulado misto orientam os tópicos de revisão.`:'Faça o diagnóstico para dar mais tempo às áreas que precisam de reforço.'}</p>
  ${areas.map((a,i)=>`<div class="metric"><span><i class="dot ${a.cor}"></i>${a.nome}</span><strong>${duracao(total.filter(s=>s.a===i).length*30)}</strong></div>`).join('')}</section></div>
  <h2 class="space">Visão da semana</h2><div class="card overview">${semana.map((d,i)=>`<button data-cmd="verDia" data-i="${i}"><strong>${nomesDias[i]}, ${d.getDate()}</strong><span>${plano(d).map(s=>`<span class="short ${areas[s.a].cor}">${s.feito?'✓ ':''}${areas[s.a].nome}</span>`).join('')||'Descanso'}</span></button>`).join('')}</div>`;
 }
@@ -155,7 +166,7 @@ function edicao(y){
  const r=estado.provas[y];
  abrir(`ENEM ${y}`,`<p class="muted">Aplicação regular • Tema de redação resumido</p><h3>${temas[y-2010][0]}</h3>
  <div class="actions"><a class="primary" href="${urlAno(y)}" target="_blank" rel="noopener">Provas e gabaritos do Inep</a>${botao('escrever','Treinar redação','secondary','pen',`data-ano="${y}"`)}</div>
- <hr><h3>${r?'Editar resultado':'Registrar acertos'}</h3><p>Confira o gabarito da cor do seu caderno e informe os acertos nas quatro áreas. Ajuste o total se houver anulações.</p>
+ <div class="actions">${botao('sim-edicao','Simular 45 questões deste ano','subtle','sim',`data-ano="${y}"`)}</div><hr><h3>${r?'Editar resultado':'Registrar acertos'}</h3><p>Confira o gabarito da cor do seu caderno e informe os acertos nas quatro áreas. Ajuste o total se houver anulações.</p>
  <form id="manual" data-ano="${y}"><div class="marks labels"><span>Área</span><span>Acertos</span><span>Total</span></div>
  ${areas.slice(0,4).map((a,i)=>`<div class="marks">${a.nome}<input required type="number" inputmode="numeric" aria-label="Acertos em ${a.nome}" name="n${i}" min="0" max="45" value="${r?.notas[i].certos??''}"><input required type="number" name="t${i}" aria-label="Total em ${a.nome}" inputmode="numeric" min="1" max="45" value="${r?.notas[i].total??45}"></div>`).join('')}
  <p class="error" role="alert"></p><div class="actions"><button class="primary">Salvar resultado</button>${r?botao('excluir','Remover registro','link','',`data-ano="${y}"`):''}</div></form>`,true);
@@ -210,10 +221,11 @@ function relatorio(registro){
  <div class="number">${formato(r.p)}% <small>${r.certos} de ${r.total} acertos</small></div>
  <p>${r.faltam?`Para chegar a ${estado.alvo}% em uma prova desse tamanho, tente acertar <strong>${r.certos+r.faltam} de ${r.total}</strong>. ${r.faltam===1?"Falta":"Faltam"} ${r.faltam} ${r.faltam===1?'acerto':'acertos'}.`:`Meta de ${estado.alvo}% atingida neste treino. Mantenha a prática com novas questões.`} Nível-alvo · <b>${nivel(estado.alvo)}</b>.</p>
  ${r.notas.map(({certos,total},i)=>{
+ if(!total)return '';
  const n=Math.ceil(estado.alvo*total/100)-certos;
  return `<div class="areaScore ${areas[i].cor}"><div class="between"><b>${areas[i].nome}</b><span>${certos}/${total} · ${formato(certos*100/total)}%</span></div><progress value="${certos}" max="${total}" aria-label="${areas[i].nome}"></progress><small>${nivel(100*certos/total)} · ${n>0?`Mais ${n} para atingir a meta na área`:'Meta da área atingida'}</small></div>`;
  }).join('')}
- ${r.faltam?`<div class="note"><b>Priorize ${areas[r.ordem[0]].nome}</b><p>${r.registro.itens?.filter(i=>i.resposta!==0&&banco[i.id].area===r.ordem[0]).map(i=>topicos[banco[i.id].t].nome).join(' • ')||'Refaça as questões que errou, identifique o assunto e explique sua solução por escrito.'}</p></div>`:''}
+ ${r.faltam?`<div class="note"><b>Priorize ${areas[r.ordem[0]].nome}</b><p>${r.registro.modo?'Use o gabarito do simulado para localizar seus erros e refaça essas questões antes da próxima rodada.':r.registro.itens?.filter(i=>i.resposta!==0&&banco[i.id].area===r.ordem[0]).map(i=>topicos[banco[i.id].t].nome).join(' • ')||'Refaça as questões que errou, identifique o assunto e explique sua solução por escrito.'}</p></div>`:''}
  <small>Indicador de treino baseado nesta amostra. A dificuldade varia entre rodadas. ${botao('entender','Entenda os critérios','link')}</small>`;
 }
 function diagnostico(){
@@ -227,7 +239,7 @@ function diagnostico(){
  <section class="card"><h2>${ic('time',22)}Histórico</h2>${listas().map((reg,i)=>`<button class="history" data-cmd="revisar" data-indice="${i}"><span><strong>${tipo(reg)}</strong><small>${data(new Date(reg.data),{day:'2-digit',month:'short',year:'numeric'})}</small></span><b>${formato(total(reg.notas).p)}%</b></button>`).join('')||'<p>Seu primeiro resultado aparecerá aqui.</p>'}</section></div></div>`;
 }
 function criterios(){
- abrir('Como funciona a avaliação?',`<p>Seu nível vem do percentual de acertos do último diagnóstico ou da última prova registrada. Cada exercício tem o mesmo peso. A amostra é curta e serve para orientar a próxima revisão.</p>
+ abrir('Como funciona a avaliação?',`<p>Seu nível vem do percentual de acertos do último diagnóstico, simulado ou prova registrada. Em um simulado por área, o nível reflete apenas a matéria escolhida. Cada exercício tem o mesmo peso. A amostra é curta e serve para orientar a próxima revisão.</p>
  <div class="note">Inicial · abaixo de 40%<br>Básico · de 40% a menos de 60%<br>Intermediário · de 60% a menos de 75%<br>Avançado · de 75% a menos de 90%<br>Excelente · 90% ou mais</div>
  <p>A meta de treino é independente da nota desejada. O ENEM usa a Teoria de Resposta ao Item (TRI) nas provas objetivas. Um mesmo total de acertos pode gerar notas diferentes.</p>
  <p>Para comparar pontos, use a média simples das cinco notas de um boletim. Cursos com pesos próprios podem ter outra média. A redação fica fora do diagnóstico objetivo.</p>
@@ -287,6 +299,7 @@ function clicar(e){
  if(!el||el.disabled)return;
  const {cmd,day}=el.dataset,i=Number(el.dataset.i),ano=Number(el.dataset.ano);
  const atualizar=()=>{salvar();modal.close();renderizar()};
+ if(cmd.startsWith('sim-'))return acaoSimulado(el);
  switch(cmd){
  case 'preferencias':return preferencias();
  case 'fechar':return modal.close();
@@ -331,6 +344,7 @@ function clicar(e){
  case 'resultado':return navegar('diagnostico');
  case 'revisar':{
   const reg=listas()[Number(el.dataset.indice)];
+  if(reg.modo)return abrirResultado(reg);
   abrir(`Resultado • ${data(new Date(reg.data))}`,relatorio(reg)+(reg.itens?`<h3 class="space">Resoluções</h3>${correcao(reg.itens)}`:botao('edicao','Editar resultado','secondary','edit',`data-ano="${reg.ano}"`)),true);return;
  }
  }

@@ -30,15 +30,15 @@ const padrao = () => ({
 });
 
 function carregar(){
- try{return {...padrao(),...JSON.parse(localStorage.getItem(chave)||'{}')}}
- catch{ $('#memory').hidden=false; return padrao() }
+ try{return {simulados:[],simulado:null,...padrao(),...JSON.parse(localStorage.getItem(chave)||'{}')}}
+ catch{ $('#memory').hidden=false; return {simulados:[],simulado:null,...padrao()} }
 }
 let estado=carregar();
 function salvar(){
  try{localStorage.setItem(chave,JSON.stringify(estado))}
  catch{$('#memory').hidden=false}
 }
-const listas = ()=>[...estado.historico,...Object.values(estado.provas)].sort((a,b)=>b.data-a.data);
+const listas = ()=>[...estado.simulados,...estado.historico,...Object.values(estado.provas)].sort((a,b)=>b.data-a.data);
 const nivel = p=>p==null?'A avaliar':p<40?'Inicial':p<60?'Básico':p<75?'Intermediário':p<90?'Avançado':'Excelente';
 function total(notas){
  const acertos=notas.reduce((n,a)=>n+a.certos,0), soma=notas.reduce((n,a)=>n+a.total,0);
@@ -50,7 +50,7 @@ function resumo(registro=listas()[0]){
  const notas=registro?.notas||[];
  const geral=total(notas);
  const faltam=geral.total?Math.max(0,Math.ceil(estado.alvo*geral.total/100)-geral.certos):null;
- const ordem=[0,1,2,3].sort((a,b)=>notas.length?notas[a].certos/notas[a].total-notas[b].certos/notas[b].total:0);
+ const ordem=[0,1,2,3].filter(a=>!notas.length||notas[a].total>0).sort((a,b)=>notas.length?notas[a].certos/notas[a].total-notas[b].certos/notas[b].total:0);
  return {...geral,notas,ordem,faltam,registro};
 }
 function mistura(opcoes){
@@ -98,7 +98,10 @@ function plano(d){
  const k=((deslocamento%60)+60)%60;
  const {notas,ordem}=resumo();
  const quantidade=estado.tempo/30;
- const revisoes=estado.historico[0]?.itens.filter(i=>i.resposta!==0).map(i=>banco[i.id].t)||[];
+ const fonte=listas().find(r=>r.itens&&r.modo!=='azul');
+ const revisoes=fonte?.modo==='misto'
+   ? [...new Set(fonte.itens.filter(q=>q.resposta!==q.correta).map(q=>ineditas[q.id].t))]
+   : (fonte?.itens.filter(i=>i.resposta!==0).map(i=>banco[i.id].t)||[]);
  const extras=[0,1,4,2,3];
  // Um bloco prioritário por dia, depois rodízio para cobrir as outras áreas e a redação.
  let fila=Array.from({length:12},(_,i)=>extras[(i+k*2)%5]);
