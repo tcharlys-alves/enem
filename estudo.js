@@ -98,11 +98,15 @@ function plano(d){
  const k=((deslocamento%60)+60)%60;
  const {notas,ordem}=resumo();
  const quantidade=estado.tempo/30;
- const fonte=listas().find(r=>r.itens&&r.modo!=='azul');
+ const fonte=listas().find(r=>r.itens&&(!r.modo||r.modo==='misto'));
  const revisoes=fonte?.modo==='misto'
    ? [...new Set(fonte.itens.filter(q=>q.resposta!==q.correta).map(q=>ineditas[q.id].t))]
    : (fonte?.itens.filter(i=>i.resposta!==0).map(i=>banco[i.id].t)||[]);
  const extras=[0,1,4,2,3];
+ const usarMat=estado.mat.historico.some(r=>r.tipo!=='operacoes')||estado.simulados.some(r=>r.modo==='mat')||estado.mat.pesos.some(x=>x!==1);
+ const prioridades=usarMat?prioridadesMat():[];
+ const usarLing=estado.ling.historico.length||estado.simulados.some(r=>r.modo==='ling')||estado.ling.pesos.some(p=>p!==1);
+ const listaLing=usarLing?prioridadesLing():[];
  // Um bloco prioritário por dia, depois rodízio para cobrir as outras áreas e a redação.
  let fila=Array.from({length:12},(_,i)=>extras[(i+k*2)%5]);
  if(notas.length){
@@ -131,7 +135,25 @@ function plano(d){
   for(let j=0;j<4&&vistos.includes(t);j++)t=4*a+(t+1)%4;
   vistos.push(t);
   const ano=2026-((deslocamento%17)+17+(usadas.filter(v=>v===4).length-1))%17;
-  return {id,a,t,ano,feito:false};
+  const sessao={id,a,t,ano,feito:false};
+  if(a===0&&usarMat){
+    // Alterna o assunto prioritário com outros de maior peso ao longo da semana.
+    const rodada=usadas.filter(x=>x===0).length-1;
+    const manual=prioridades.filter(d=>d.ajuste>1);
+    const giro=(k+rodada)%7;
+    const semana=Math.floor(k/7);
+    const foco=[0,1,0,2,1,0,3+semana%7][giro];
+    sessao.focoMat=manual.length&&[0,3,5].includes(giro)
+      ?manual[(semana*3+[0,3,5].indexOf(giro))%manual.length].i
+      :prioridades[foco].i;
+  }
+  if(a===1&&usarLing){
+    const rodada=usadas.filter(x=>x===1).length-1;
+    const giro=(k+rodada)%7;
+    const indice=[0,1,0,2,1,0,3+Math.floor(k/7)%7][giro];
+    sessao.focoLing=listaLing[indice].i;
+  }
+  return sessao;
  });
 }
 function alternar(sessao){
@@ -139,6 +161,6 @@ function alternar(sessao){
  else estado.concluidas[sessao.id]={...sessao,feito:true};
  salvar();
 }
-const tituloBloco = s=>s.a===4?`Redação do ENEM ${s.ano}`:topicos[s.t].nome;
+const tituloBloco = s=>s.focoLing!=null?temasLing[s.focoLing]:s.focoMat!=null?assuntosMat[s.focoMat]:s.a===4?`Redação do ENEM ${s.ano}`:topicos[s.t].nome;
 const duracao = min=>min<60?`${min} min`:`${Math.floor(min/60)}h${min%60?'30':''}`;
 const urlAno = ano=>inep+ano;

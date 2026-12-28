@@ -30,7 +30,7 @@ function modeloOficial({ano,area,idioma}){
   return {modo:'azul',ano,area,idioma,dia,itens,pos:0,tempo:0};
 }
 
-const tituloSim = s=>s.modo==='misto'?'Simulado misto':`ENEM ${s.ano} · ${areas[s.area].nome}${s.area===1?' · '+s.idioma:''}`;
+const tituloSim = s=>s.modo==='ling'?nomeLing(s):s.modo==='mat'?'Simulado de Matemática':s.modo==='misto'?'Simulado misto':`ENEM ${s.ano} · ${areas[s.area].nome}${s.area===1?' · '+s.idioma:''}`;
 const dadosAzul = s=>`Caderno ${s.dia===1?1:7} azul · ${s.dia}º dia · Questões ${s.itens[0].numero} a ${s.itens[44].numero}`;
 const pdfAzul = s=>cadernos[s.ano].provas[s.dia-1];
 const externo = (url,titulo,estilo='link')=>`<a class="${estilo}" href="${url}" target="_blank" rel="noopener noreferrer">${titulo}</a>`;
@@ -81,6 +81,10 @@ function simulado(){
   }).join('');
   return `<div class="intro"><h1>Simulado ENEM</h1><span class="pill">45 questões por prova</span></div>
     ${s?`<section class="card retomar"><div><h2>${ic('time',23)}${tituloSim(s)}</h2><p>${preenchidas(s)} de 45 respondidas · ${tempoSim(s.tempo)}</p></div>${botao('sim-continuar','Continuar prova','primary','play')}</section>`:''}
+    <section class="mat-faixa sim-mat-faixa"><div class="row">${etiqueta(0)}<div><h2>Simulado de Matemática</h2><small>45 questões entre 500 · Sorteio por frequência e desempenho</small></div></div>
+      <div class="row"><a class="link" href="#matematica">Avaliar e ajustar foco</a>${s?.modo==='mat'?botao('sim-continuar','Continuar Matemática','primary','play'):botao('sim-mat','Iniciar Matemática','primary','play')}</div></section>
+    <section class="mat-faixa sim-ling-faixa"><div class="row">${etiqueta(1)}<div><h2>Simulado de Linguagens</h2><small>45 questões · 5 de ${temasLing[s?.modo==='ling'?s.idioma:estado.ling.idioma]} · Correção comentada</small></div></div>
+      <div class="row"><a class="link" href="#linguagens">Escolher idioma e foco</a>${s?.modo==='ling'?botao('sim-continuar','Continuar Linguagens','primary','play'):botao('sim-ling','Iniciar Linguagens','primary','play')}</div></section>
     <div class="sim-opcoes">
      <section class="card sim-misto">
       <div class="eyebrow">${ic('spark',18)}De 2010 a 2026</div>
@@ -131,17 +135,17 @@ function mapaSim(s,revisao=false){
 }
 
 function perguntaSim(s,i,revisao=false){
-  const q=s.itens[i], base=ineditas[q.id], n=i+1;
+  const q=s.itens[i], mat=s.modo==='mat', ling=s.modo==='ling', base=ling?bancoLing[q.id]:mat?bancoMat[q.id]:ineditas[q.id], n=i+1;
   const tabela=base.tabela?`<div class="tabelaSim"><table>${base.tabela.map((linha,j)=>`<tr>${linha.map(v=>j?`<td>${v}</td>`:`<th scope="col">${v}</th>`).join('')}</tr>`).join('')}</table></div>`:'';
   return `<div class="between pergunta-top"><div class="row">${etiqueta(q.area)}<div><b>${areas[q.area].nome}</b><small>Questão ${n} de 45</small></div></div>
    ${revisao?`<span class="pill ${situacao(q)}">${textSituacao[situacao(q)]}</span>`:botao('sim-marcar',q.marcada?'Marcada':'Revisar depois','link','flag',`aria-pressed="${q.marcada}"`)}</div>
-   <p class="question">${base.texto}</p>${tabela}
+   ${ling?textoLing(base,revisao):''}<p class="question">${base.texto}</p>${tabela}
    <div class="choices sim-choices">${q.ordem.map((id,j)=>{
       const letra=letras[j], escolhida=letra===q.resposta, correta=letra===q.correta;
       return revisao?`<div class="rev-op ${correta?'acerto':escolhida?'erro':''}"><b>${letra}</b><span>${base.opcoes[id]}${escolhida?' <strong>· Sua resposta</strong>':''}</span>${correta?ic('check'):''}</div>`:
       `<button data-cmd="sim-opcao" data-i="${i}" data-letra="${letra}" aria-pressed="${escolhida}"><b>${letra}</b><span>${base.opcoes[id]}</span></button>`;
     }).join('')}</div>
-   ${revisao?`<div class="note"><b>Resposta ${q.correta} · ${topicos[base.t].nome}</b><p>${base.explica}</p></div><small>Questão autoral inspirada no tema de ${externo(urlAno(base.ano),'redação de '+base.ano)} · ${temas[base.ano-2010][0]}.</small>`:''}
+   ${revisao?ling?correcaoLing(q,'prova',i):mat?correcaoMat(q,'prova',i):`<div class="note"><b>Resposta ${q.correta} · ${topicos[base.t].nome}</b><p>${base.explica}</p></div><small>Questão autoral inspirada no tema de ${externo(urlAno(base.ano),'redação de '+base.ano)} · ${temas[base.ano-2010][0]}.</small>`:''}
    <div class="between quizFoot">${botao(revisao?'sim-rever':'sim-ir','Anterior','secondary','',`data-i="${i-1}" ${i===0?'disabled':''}`)}
     ${!revisao?botao('sim-limpar','Limpar','link','',`data-i="${i}" ${q.resposta?'':'disabled'}`):''}
     ${n===45?botao(revisao?'sim-menu':'sim-finalizar',revisao?'Fechar revisão':'Finalizar'):botao(revisao?'sim-rever':'sim-ir','Próxima','primary','',`data-i="${n}"`)}</div>`;
@@ -194,6 +198,7 @@ function revisarSimulado(s){
    <div class="between"><h2>${tituloSim(s)}</h2><span class="pill">${nivel(r.p)}</span></div>
    <div class="sim-metricas">${[[formato(r.p)+'%','Aproveitamento'],[r.certos+'/'+r.total,'Acertos'],[qtd('erro'),'Erros'],[qtd('branco'),'Em branco'],[qtd('anulada'),'Anuladas'],[tempoSim(s.tempo),'Tempo']].map(([v,l])=>`<div><strong>${v}</strong><small>${l}</small></div>`).join('')}</div>
    ${s.modo==='misto'?`<div class="sim-areas">${r.notas.map((a,j)=>`<div class="${areas[j].cor}"><span>${areas[j].nome}</span><b>${a.certos}/${a.total}</b><progress max="${a.total}" value="${a.certos}" aria-label="${areas[j].nome}"></progress></div>`).join('')}</div>`:''}
+   ${s.modo==='mat'?distribuicaoMat(s):s.modo==='ling'?distribuicaoLing(s):''}
    <p>${r.faltam?`Para atingir ${estado.alvo}% de acertos em ${r.total} questões válidas, você precisa de ${r.certos+r.faltam}. ${r.faltam===1?'Faltou um acerto.':`Faltaram ${r.faltam} acertos.`} Revise ${areas[r.ordem[0]].nome}.`:`Você atingiu a meta de ${estado.alvo}% de acertos.`} <a class="link" href="#cronograma">Ver cronograma</a></p>
    <small>${qtd('anulada')?'Questões anuladas ficam fora do cálculo. ':''}O percentual é um indicador de treino. A nota oficial depende da TRI.</small>
   </section>
@@ -237,7 +242,7 @@ function abrirResultado(s){
 }
 function atualizarMarcacoes(s){
   $('.sim-contagem').innerHTML=barraSim(s);
-  if(s.modo==='misto')$('#mapaSim').innerHTML=mapaSim(s);
+  if(s.modo!=='azul')$('#mapaSim').innerHTML=mapaSim(s);
   salvar();
 }
 function acaoSimulado(el){
@@ -254,11 +259,11 @@ function acaoSimulado(el){
       opcoesSim.ano=Number(el.dataset.ano);
       if(modal.open)modal.close();
       return paginaDoSimulado('menu');
-    case 'sim-misto':case 'sim-oficial':
-      if(s)return abrir('Substituir a prova em andamento?',`<p>${tituloSim(s)} · ${preenchidas(s)} respostas salvas. Ao iniciar outra prova você perde as respostas desta tentativa.</p><div class="actions">${botao('sim-continuar','Continuar prova','primary')}${botao(cmd==='sim-misto'?'sim-novo-misto':'sim-novo-azul','Substituir e iniciar','secondary')}</div>`);
+    case 'sim-ling':case 'sim-mat':case 'sim-misto':case 'sim-oficial':
+      if(s)return abrir('Substituir a prova em andamento?',`<p>${tituloSim(s)} · ${preenchidas(s)} respostas salvas. Ao iniciar outra prova você perde as respostas desta tentativa.</p><div class="actions">${botao('sim-continuar','Continuar prova','primary')}${botao(cmd==='sim-ling'?'sim-novo-ling':cmd==='sim-mat'?'sim-novo-mat':cmd==='sim-misto'?'sim-novo-misto':'sim-novo-azul','Substituir e iniciar','secondary')}</div>`);
     // Sem tentativa anterior, inicia a modalidade escolhida.
-    case 'sim-novo-misto':case 'sim-novo-azul':
-      estado.simulado=cmd.endsWith('misto')?modeloMisto():modeloOficial(opcoesSim);
+    case 'sim-novo-ling':case 'sim-novo-mat':case 'sim-novo-misto':case 'sim-novo-azul':
+      estado.simulado=cmd.endsWith('ling')?modeloLing():cmd.endsWith('mat')?modeloMat():cmd.endsWith('misto')?modeloMisto():modeloOficial(opcoesSim);
       salvar();
       if(modal.open)modal.close();
       return paginaDoSimulado('prova');
@@ -270,7 +275,7 @@ function acaoSimulado(el){
       const q=s.itens[i];
       q.resposta=cmd==='sim-limpar'||(s.modo==='azul'&&q.resposta===letra)?null:letra;
       document.querySelectorAll(`[data-cmd="sim-opcao"][data-i="${i}"]`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.letra===q.resposta)));
-      if(s.modo==='misto')$('[data-cmd="sim-limpar"]').disabled=!q.resposta;
+      if(s.modo!=='azul')$('[data-cmd="sim-limpar"]').disabled=!q.resposta;
       atualizarMarcacoes(s);return;
     }
     case 'sim-marcar':{

@@ -29,7 +29,7 @@ const desenhos={
 const ic=(i,t=20)=>`<svg aria-hidden="true" viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${desenhos[i]}</svg>`;
 const botao=(acao,txt,classe='primary',icone='',props='')=>`<button type="button" data-cmd="${acao}" class="${classe}" ${props}>${icone?ic(icone,18):''}${txt}</button>`;
 const mini=(acao,ico,label)=>botao(acao,'','mini',ico,`aria-label="${label}" title="${label}"`);
-const pag=[['inicio','Início','home'],['cronograma','Cronograma','cal'],['diagnostico','Diagnóstico','test'],['simulado','Simulado','sim'],['provas','Provas do ENEM','library']];
+const pag=[['inicio','Início','home'],['cronograma','Cronograma','cal'],['diagnostico','Diagnóstico','test'],['simulado','Simulado','sim'],['matematica','Matemática','calc'],['linguagens','Linguagens','book'],['provas','Provas do ENEM','library']];
 const app=$('#app'), modal=$('#modal');
 let dia=hoje(), tela='inicio', atual, treino, aviso, recorte='Todas', termo='';
 const etiqueta=(a)=>`<span class="symbol ${areas[a].cor}">${ic(areas[a].icon,23)}</span>`;
@@ -52,6 +52,8 @@ function navegar(onde){
 }
 function rota(){
  pausarTempo();
+ if(location.hash!=='#linguagens')vistaLing='painel';
+ if(location.hash!=='#matematica')vistaMat='painel';
  if(location.hash!=='#simulado'||tela==='simulado')paginaSim='menu';
  if(modal.open)modal.close();
  if(tela!=='inicio' && location.hash==='#inicio')dia=hoje();
@@ -67,7 +69,7 @@ function renderizar(){
  $('#nav').innerHTML=pag.map(([rota,nome,ico])=>`<a href="#${rota}" ${base===rota?'aria-current="page"':''}>${ic(ico,19)}<span>${nome}</span></a>`).join('');
  const iniciais=estado.nome.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();
  $('#user').innerHTML=mini('preferencias','settings','Configurações')+botao('preferencias',esc(iniciais),'avatar','','aria-label="Editar perfil"');
- app.innerHTML=({inicio,cronograma,diagnostico,provas,avaliacao,simulado})[tela]();
+ app.innerHTML=({inicio,cronograma,diagnostico,provas,avaliacao,simulado,matematica,linguagens})[tela]();
  ligarTempo();
 }
 function desenhosHero(){
@@ -94,10 +96,15 @@ function inicio(){
  <section class="hero"><div class="heroText">
  <div class="eyebrow">${ic('sim',17)}45 questões<span class="anos-badge"> · ENEM 2010 a 2026</span></div>
  <h2>${estado.simulado?'Continue seu simulado':'Faça um simulado do <span class="enem">ENEM<svg viewBox="0 0 120 14"><path d="M3 10Q45 -1 116 6Q73 4 16 12" stroke="#ffbb21" fill="none" stroke-width="4.5" stroke-linecap="round"/></svg></span>'}</h2>
- <p>${estado.simulado?tituloSim(estado.simulado)+' · '+preenchidas(estado.simulado)+' de 45 respondidas. Suas respostas estão salvas.':'Treine as quatro áreas em uma prova mista ou escolha um caderno azul para resolver por matéria.'}</p>
+ <p>${estado.simulado?tituloSim(estado.simulado)+' · '+preenchidas(estado.simulado)+' de 45 respondidas. Suas respostas estão salvas.':'Faça a prova mista, treine Matemática ou Linguagens ou resolva um caderno azul do ENEM.'}</p>
  <div class="heroActions">${estado.simulado?botao('sim-continuar','Continuar prova','primary','play'):'<a class="primary" href="#simulado">'+ic('play',18)+'Fazer simulado</a>'}
  ${estado.teste||!resumo().total?botao('iniciar',estado.teste?'Continuar diagnóstico':'Diagnóstico rápido','link'):'<a class="link" href="#diagnostico">Meu desempenho</a>'}</div>
- </div>${desenhosHero()}</section><div class="grid"><section class="card agenda">
+ </div>${desenhosHero()}</section>
+ <div class="atalhos-estudo">
+  <a class="mat-faixa" href="#matematica">${etiqueta(0)}<div><b>Matemática</b><small>500 questões · Treino de operações</small></div>${ic('next')}</a>
+  <a class="mat-faixa" href="#linguagens">${etiqueta(1)}<div><b>Português e Linguagens</b><small>165 questões · Leitura e interpretação</small></div>${ic('next')}</a>
+ </div>
+ <div class="grid"><section class="card agenda">
  <div class="between"><h2>${ic('cal',23)}Meu cronograma</h2><a class="link" href="#cronograma">Ver semana</a></div>
  ${dias()}${blocos(dia)}</section>${metaCard()}</div>
  <section class="archiveHome"><div class="between"><h2>${ic('library',24)}Provas anteriores</h2><a href="#provas" class="link">Ver todas</a></div><div class="archives">${[2026,2025,2024].map(ficha).join('')}</div></section>`;
@@ -141,7 +148,7 @@ function cronograma(){
  <section class="card weekCard"><div class="between"><div class="row">${mini('anterior','prev','Semana anterior')}<b>${data(inicio,{day:'numeric',month:'short'})} a ${data(semana[6],{day:'numeric',month:'short',year:'numeric'})}</b>${mini('proxima','next','Próxima semana')}</div>${botao('hoje','Hoje','link')}</div>
  ${dias()}<div class="between"><span>${feitos} de ${total.length} blocos concluídos</span><b>${duracao(total.length*30)} na semana</b></div><progress value="${feitos}" max="${total.length}" aria-label="Progresso semanal"></progress></section>
  <div class="grid"><section class="card"><h2>${ic('cal',23)}${cap(data(dia,{weekday:'long',day:'numeric',month:'long'}))}</h2>${blocos(dia)}</section>
- <section class="card focus"><h2>${ic('spark',22)}Plano da semana</h2><p>${resumo().total?`Seu último resultado define a prioridade. Erros do diagnóstico e do simulado misto orientam os tópicos de revisão.`:'Faça o diagnóstico para dar mais tempo às áreas que precisam de reforço.'}</p>
+ <section class="card focus"><h2>${ic('spark',22)}Plano da semana</h2><p>${resumo().total?`Seu último resultado define a prioridade. Os erros orientam as revisões. Os treinos e os ajustes de foco orientam os blocos de Matemática e Linguagens.`:'Faça o diagnóstico geral para dar mais tempo às áreas que precisam de reforço. Os treinos de Matemática e Linguagens ajustam os assuntos dos seus blocos.'}</p>
  ${areas.map((a,i)=>`<div class="metric"><span><i class="dot ${a.cor}"></i>${a.nome}</span><strong>${duracao(total.filter(s=>s.a===i).length*30)}</strong></div>`).join('')}</section></div>
  <h2 class="space">Visão da semana</h2><div class="card overview">${semana.map((d,i)=>`<button data-cmd="verDia" data-i="${i}"><strong>${nomesDias[i]}, ${d.getDate()}</strong><span>${plano(d).map(s=>`<span class="short ${areas[s.a].cor}">${s.feito?'✓ ':''}${areas[s.a].nome}</span>`).join('')||'Descanso'}</span></button>`).join('')}</div>`;
 }
@@ -182,6 +189,14 @@ function redacao(y,sessao=false){
 function bloco(s){
  atual=s;
  if(s.a===4)return redacao(s.ano,true);
+ if(s.focoLing!=null)return blocoLing(s);
+ if(s.focoMat!=null){
+   const tema=assuntosMat[s.focoMat],d=dadosMat()[s.focoMat];
+   return abrir(tema,`<div class="row">${etiqueta(0)}<b>Matemática · 30 min</b></div>
+    <p>${d.n?`Você acertou ${d.certos} de ${d.n} questões recentes neste assunto.`:'Este assunto foi escolhido pelo seu plano de estudo.'}</p>
+    <ol><li><b>5 min</b> · Relembre o que a questão pede e quais unidades aparecem.</li><li><b>15 min</b> · Resolva cinco questões de ${tema.toLowerCase()}.</li><li><b>10 min</b> · Revise seus erros e anote o motivo.</li></ol>
+    <div class="actions">${botao('mat-praticar','Treinar agora','primary','play',`data-i="${s.focoMat}"`)+botao('concluir',s.feito?'Reabrir bloco':'Concluir bloco','secondary','check')}</div>`);
+ }
  let top=topicos[s.t];
  abrir(top.nome,`<div class="row">${etiqueta(s.a)}<div><b>${areas[s.a].nome}</b><small>Bloco de 30 minutos</small></div></div>
  <div class="note"><b>Como resolver</b><p>${top.dica}</p></div>
@@ -262,7 +277,7 @@ function ajustes(){
 }
 function preferencias(){
  abrir('Configurações',`<form id="config"><label>Nome ou apelido<input name="nome" value="${esc(estado.nome)}" maxlength="30" required autocomplete="given-name"></label>${formMetas()}${rodape}</form><hr>
- <div class="between">${botao('ajustar','Ajustar rotina','link','cal')}${botao('boletim','Meu boletim','link','edit')}</div><p>Seus dados ficam neste navegador. Limpar os dados do site apaga seu progresso.</p>`);
+ <div class="between">${botao('ajustar','Ajustar rotina','link','cal')}${botao('boletim','Meu boletim','link','edit')}</div><div class="actions">${botao('mat-ajustes','Foco de Matemática','link','calc')}${botao('ling-ajustes','Foco de Linguagens','link','book')}</div><p>Seus dados ficam neste navegador. Limpar os dados do site apaga seu progresso.</p>`);
 }
 function boletim(){
  abrir('Notas do meu boletim',`<p>Informe as notas em pontos para comparar a média simples com sua meta. Os acertos e o cronograma ficam separados desse cálculo.</p><form id="notas">
@@ -300,6 +315,8 @@ function clicar(e){
  const {cmd,day}=el.dataset,i=Number(el.dataset.i),ano=Number(el.dataset.ano);
  const atualizar=()=>{salvar();modal.close();renderizar()};
  if(cmd.startsWith('sim-'))return acaoSimulado(el);
+ if(cmd.startsWith('mat-'))return acaoMat(el);
+ if(cmd.startsWith('ling-'))return acaoLing(el);
  switch(cmd){
  case 'preferencias':return preferencias();
  case 'fechar':return modal.close();
